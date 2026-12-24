@@ -30,7 +30,7 @@ describe('markdown-it-attrs', () => {
 
   it('should not throw when getting only allowedAttributes option', () => {
     md = Md().use(attrs, { allowedAttributes: [/^(class|attr)$/] });
-    src = 'text {.someclass #someid attr=allowed}';
+    src = '{.someclass #someid attr=allowed}\ntext';
     expected = '<p class="someclass" attr="allowed">text</p>\n';
     assert.equal(md.render(src), expected);
   });
@@ -46,14 +46,14 @@ describe('markdown-it-attrs', () => {
 
   it('should apply attributes on headerless tables', () => {
     md = Md().use(multimdTable, { headerless: true }).use(attrs);
-    src = '| - | - |\n| a | b |\n| c | d |\n{a=b}\n';
+    src = '{a=b}\n| - | - |\n| a | b |\n| c | d |\n';
     expected = '<table a="b">\n<tbody>\n<tr>\n<td>a</td>\n<td>b</td>\n</tr>\n<tr>\n<td>c</td>\n<td>d</td>\n</tr>\n</tbody>\n</table>\n';
     assert.equal(md.render(src), expected);
   });
 
   it('should parse attribute values containing closing curly braces in quotes', () => {
     md = Md().use(attrs);
-    src = 'this is the markdown I\'m trying to parse {.replace-me data-tex="e^{i}=-1"}';
+    src = '{.replace-me data-tex="e^{i}=-1"}\nthis is the markdown I\'m trying to parse';
     expected = '<p class="replace-me" data-tex="e^{i}=-1">this is the markdown I\'m trying to parse</p>\n';
     assert.equal(md.render(src), expected);
   });
@@ -62,7 +62,7 @@ describe('markdown-it-attrs', () => {
 describe('markdown-it-attrs fence renderer', () => {
   it('should add attributes to <pre> on fenced code blocks', () => {
     const md = Md().use(attrs);
-    const src = '```js {data-file="index.js"}\nfoo();\n```';
+    const src = '{data-file="index.js"}\n```js\nfoo();\n```';
     const res = md.render(src);
     assert.equal(res, '<pre data-file="index.js"><code class="language-js">foo();\n</code></pre>\n');
   });
@@ -83,7 +83,7 @@ describe('markdown-it-attrs fence renderer', () => {
     md.renderer.rules.fence = customFence;
     md.use(attrs);
 
-    const src = '```js {data-file="index.js"}\nfoo();\n```';
+    const src = '{data-file="index.js"}\n```js\nfoo();\n```';
     const res = md.render(src);
     assert.equal(md.renderer.rules.fence, customFence);
     assert.equal(res, '<pre class="custom"><code>foo();\n</code></pre>\n');
@@ -91,7 +91,7 @@ describe('markdown-it-attrs fence renderer', () => {
 
   it('should allow opting out of pre attrs renderer', () => {
     const md = Md().use(attrs, { fenceAttrsOnPre: false });
-    const src = '```js {data-file="index.js"}\nfoo();\n```';
+    const src = '{data-file="index.js"}\n```js\nfoo();\n```';
     const res = md.render(src);
     assert.equal(res, '<pre><code data-file="index.js" class="language-js">foo();\n</code></pre>\n');
   });
@@ -103,7 +103,7 @@ describe('markdown-it-attrs errorHandler', () => {
     test () { throw new Error('transform failed'); }
   }
   const failingOptions = () => ({ allowedAttributes: [new ThrowingRegExp('.')] });
-  const src = 'text{.red}';
+  const src = '**text**{.red}';
 
   it('should call errorHandler instead of logging when a transform throws', () => {
     let called = null;
@@ -198,420 +198,205 @@ function describeTestsWithOptions(options, postText) {
       md = Md().use(attrs, options);
     });
 
-    it(replaceDelimiters('should add attributes when {} in end of last inline', options), () => {
-      src = 'some text {with=attrs}';
-      expected = '<p with="attrs">some text</p>\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), expected);
+    const render = (text) => md.render(replaceDelimiters(text, options));
+
+    describe('block attributes, on the line before the block', () => {
+      it(replaceDelimiters('should add attributes {with=attrs}', options), () => {
+        assert.equal(render('{with=attrs}\nsome text'), '<p with="attrs">some text</p>\n');
+      });
+
+      it(replaceDelimiters('should add classes with {.class} dot notation', options), () => {
+        assert.equal(render('{.green}\nsome text'), '<p class="green">some text</p>\n');
+      });
+
+      it(replaceDelimiters('should add css-modules with {..css-module} double dot notation', options), () => {
+        assert.equal(render('{..green}\nsome text'), '<p css-module="green">some text</p>\n');
+      });
+
+      it(replaceDelimiters('should add identifiers with {#id} hashtag notation', options), () => {
+        assert.equal(render('{#section2}\nsome text'), '<p id="section2">some text</p>\n');
+      });
+
+      it(replaceDelimiters('should support classes, css-modules, identifiers and attributes in same {}', options), () => {
+        assert.equal(render('{attr=lorem .class ..css-module #id}\nsome text'), '<p attr="lorem" class="class" css-module="css-module" id="id">some text</p>\n');
+      });
+
+      it(replaceDelimiters('should support attributes inside " {attr="lorem ipsum"}', options), () => {
+        assert.equal(render('{attr="lorem ipsum"}\nsome text'), '<p attr="lorem ipsum">some text</p>\n');
+      });
+
+      it(replaceDelimiters('should add classes in same class attribute {.c1 .c2} -> class="c1 c2"', options), () => {
+        assert.equal(render('{.c1 .c2}\nsome text'), '<p class="c1 c2">some text</p>\n');
+      });
+
+      it(replaceDelimiters('should allow spaces inside { .red }', options), () => {
+        assert.equal(render('{ .red }\ntext'), '<p class="red">text</p>\n');
+      });
+
+      it(replaceDelimiters('should stack lines, classes adding up and lower attributes winning', options), () => {
+        assert.equal(render('{#a .x k=1}\n{#b .y k=2}\ntext'), '<p id="b" class="x y" k="2">text</p>\n');
+      });
+
+      it(replaceDelimiters('should apply across blank lines', options), () => {
+        assert.equal(render('{.c}\n\ntext'), '<p class="c">text</p>\n');
+      });
+
+      it(replaceDelimiters('should work with typography enabled', options), () => {
+        const res = md.set({ typographer: true }).render(replaceDelimiters('{key="val with spaces"}\ntext', options));
+        assert.equal(res, '<p key="val with spaces">text</p>\n');
+      });
+
+      it(replaceDelimiters('should support headings', options), () => {
+        assert.equal(render('{#intro .big}\n## Title'), '<h2 id="intro" class="big">Title</h2>\n');
+      });
+
+      it(replaceDelimiters('should support lists', options), () => {
+        assert.equal(render('{.red}\n- item1\n- item2'), '<ul class="red">\n<li>item1</li>\n<li>item2</li>\n</ul>\n');
+        assert.equal(render('{.blue}\n1. item'), '<ol class="blue">\n<li>item</li>\n</ol>\n');
+      });
+
+      it(replaceDelimiters('should support nested lists', options), () => {
+        src = '{.blue}\n- item\n\n  {.red}\n  - nested\n';
+        expected = '<ul class="blue">\n<li>\n<p>item</p>\n<ul class="red">\n<li>nested</li>\n</ul>\n</li>\n</ul>\n';
+        assert.equal(render(src), expected);
+      });
+
+      it(replaceDelimiters('should support paragraphs in list items', options), () => {
+        // In a tight list, markdown-it renders neither the paragraph nor its attributes
+        assert.equal(render('- {.a}\n  item\n\n- other'), '<ul>\n<li>\n<p class="a">item</p>\n</li>\n<li>\n<p>other</p>\n</li>\n</ul>\n');
+      });
+
+      it(replaceDelimiters('should support code blocks', options), () => {
+        assert.equal(render('{.c a=1 #ii}\n```\nfor i in range(10):\n```'), '<pre class="c" a="1" id="ii"><code>for i in range(10):\n</code></pre>\n');
+      });
+
+      it(replaceDelimiters('should support code blocks with language defined', options), () => {
+        assert.equal(render('{.c a=1 #ii}\n```python\nfor i in range(10):\n```'), '<pre class="c" a="1" id="ii"><code class="language-python">for i in range(10):\n</code></pre>\n');
+      });
+
+      it(replaceDelimiters('should support blockquotes', options), () => {
+        assert.equal(render('{.c}\n> quote'), '<blockquote class="c">\n<p>quote</p>\n</blockquote>\n');
+      });
+
+      it(replaceDelimiters('should support tables', options), () => {
+        src = '{.c}\n| h1 | h2 |\n| -- | -- |\n| c1 | c1 |\n';
+        expected = '<table class="c">\n<thead>\n<tr>\n<th>h1</th>\n<th>h2</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>c1</td>\n<td>c1</td>\n</tr>\n</tbody>\n</table>\n';
+        assert.equal(render(src), expected);
+      });
+
+      it(replaceDelimiters('should support horizontal rules', options), () => {
+        assert.equal(render('{#id .a .b}\n---'), '<hr id="id" class="a b">\n');
+      });
+
+      it(replaceDelimiters('should work with plugin markdown-it-container', options), () => {
+        md = md.use(container, 'column');
+        src = '{.column-container}\n:::column\n\n{.column-1}\ncolumn test1\n\n:::\n';
+        expected = '<div class="column-container column">\n<p class="column-1">column test1</p>\n</div>\n';
+        assert.equal(render(src), expected);
+      });
+
+      it('should restrict attributes by allowedAttributes (string)', () => {
+        md = Md().use(attrs, Object.assign({ allowedAttributes: ['id', 'class'] }, options));
+        assert.equal(render('{.someclass #someid attr=notAllowed}\ntext'), '<p class="someclass" id="someid">text</p>\n');
+      });
+
+      it('should restrict attributes by allowedAttributes (regex)', () => {
+        md = Md().use(attrs, Object.assign({ allowedAttributes: [/^(class|attr)$/] }, options));
+        assert.equal(render('{.someclass #someid attr=allowed}\ntext'), '<p class="someclass" attr="allowed">text</p>\n');
+      });
+
+      it(replaceDelimiters('should not interrupt a paragraph', options), () => {
+        assert.equal(render('text\n{.c}\nmore'), replaceDelimiters('<p>text\n{.c}\nmore</p>\n', options));
+      });
+
+      it(replaceDelimiters('should not add attributes after the text, as in pandoc', options), () => {
+        assert.equal(render('some text {.c}'), replaceDelimiters('<p>some text {.c}</p>\n', options));
+        assert.equal(render('- item\n{.c}'), replaceDelimiters('<ul>\n<li>item\n{.c}</li>\n</ul>\n', options));
+      });
+
+      it(replaceDelimiters('should not read the info string of a fence, which MyST uses for directives', options), () => {
+        assert.equal(render('```{note}\nbody\n```'), replaceDelimiters('<pre><code class="language-{note}">body\n</code></pre>\n', options));
+      });
+
+      it(replaceDelimiters('should drop attributes with no block after them', options), () => {
+        assert.equal(render('text\n\n{.c}'), '<p>text</p>\n');
+        assert.equal(render('- item\n\n  {.c}\n- next'), '<ul>\n<li>\n<p>item</p>\n</li>\n<li>\n<p>next</p>\n</li>\n</ul>\n');
+      });
+
+      it(replaceDelimiters('should leave an indented {.c} as a code block', options), () => {
+        assert.equal(render('    {.c}\n\ntext'), replaceDelimiters('<pre><code>{.c}\n</code></pre>\n<p>text</p>\n', options));
+      });
+
+      it(replaceDelimiters('should only take one well-formed group alone on its line', options), () => {
+        for (const line of ['{{.red}}', '{.}', '{#}', '{name}', '{1}', '{.a} {.b}', '{.a} text']) {
+          assert.equal(render(line + '\ntext'), replaceDelimiters('<p>' + line + '\ntext</p>\n', options), line);
+        }
+      });
     });
 
-    it(replaceDelimiters('should not add attributes when it has too many delimiters {{}}', options), () => {
-      src = 'some text {{with=attrs}}';
-      expected = '<p>some text {{with=attrs}}</p>\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), replaceDelimiters(expected, options));
-    });
+    describe('inline attributes, directly after an element', () => {
+      it(replaceDelimiters('should add classes to inline elements', options), () => {
+        assert.equal(render('paragraph **bold**{.red} asdf'), '<p>paragraph <strong class="red">bold</strong> asdf</p>\n');
+      });
 
-    it(replaceDelimiters('should add attributes when {} in last line', options), () => {
-      src = 'some text\n{with=attrs}';
-      expected = '<p with="attrs">some text</p>\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), expected);
-    });
+      it(replaceDelimiters('should not add classes to inline elements with too many {{}}', options), () => {
+        assert.equal(render('paragraph **bold**{{.red}} asdf'), replaceDelimiters('<p>paragraph <strong>bold</strong>{{.red}} asdf</p>\n', options));
+      });
 
-    it(replaceDelimiters('should add classes with {.class} dot notation', options), () => {
-      src = 'some text {.green}';
-      expected = '<p class="green">some text</p>\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), expected);
-    });
+      it(replaceDelimiters('should work with nested inline elements', options), () => {
+        assert.equal(render('- **bold *italics*{.blue}**{.green}'), '<ul>\n<li><strong class="green">bold <em class="blue">italics</em></strong></li>\n</ul>\n');
+      });
 
-    it(replaceDelimiters('should add css-modules with {..css-module} double dot notation', options), () => {
-      src = 'some text {..green}';
-      expected = '<p css-module="green">some text</p>\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), expected);
-    });
+      it(replaceDelimiters('should add class to inline code block', options), () => {
+        assert.equal(render('bla `click()`{.c}'), '<p>bla <code class="c">click()</code></p>\n');
+      });
 
-    it(replaceDelimiters('should add identifiers with {#id} hashtag notation', options), () => {
-      src = 'some text {#section2}';
-      expected = '<p id="section2">some text</p>\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), expected);
-    });
+      it(replaceDelimiters('should work with multiple inline code blocks in same paragraph', options), () => {
+        assert.equal(render('bla `click()`{.c} blah `release()`{.cpp}'), '<p>bla <code class="c">click()</code> blah <code class="cpp">release()</code></p>\n');
+      });
 
-    it(replaceDelimiters('should support classes, css-modules, identifiers and attributes in same {}', options), () => {
-      src = 'some text {attr=lorem .class ..css-module #id}';
-      expected = '<p attr="lorem" class="class" css-module="css-module" id="id">some text</p>\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), expected);
-    });
+      it(replaceDelimiters('should support images', options), () => {
+        assert.equal(render('![alt](img.png){.a}'), '<p><img src="img.png" alt="alt" class="a"></p>\n');
+      });
 
-    it(replaceDelimiters('should support attributes inside " {attr="lorem ipsum"}', options), () => {
-      src = 'some text {attr="lorem ipsum"}';
-      expected = '<p attr="lorem ipsum">some text</p>\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), expected);
-    });
+      it(replaceDelimiters('should support links', options), () => {
+        assert.equal(render('[text](https://example.com){.a target=_blank}'), '<p><a href="https://example.com" class="a" target="_blank">text</a></p>\n');
+      });
 
-    it(replaceDelimiters('should add classes in same class attribute {.c1 .c2} -> class="c1 c2"', options), () => {
-      src = 'some text {.c1 .c2}';
-      expected = '<p class="c1 c2">some text</p>\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), expected);
-    });
+      it(replaceDelimiters('should work with plugin implicit-figures', options), () => {
+        md = md.use(implicitFigures);
+        assert.equal(render('![alt](img.png){.a}'), '<figure><img src="img.png" alt="alt" class="a"></figure>\n');
+      });
 
-    it(replaceDelimiters('should add css-modules in same css-modules attribute {..c1 ..c2} -> css-module="c1 c2"', options), () => {
-      src = 'some text {..c1 ..c2}';
-      expected = '<p css-module="c1 c2">some text</p>\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), expected);
-    });
+      it(replaceDelimiters('should support empty quoted attrs', options), () => {
+        assert.equal(render('![](https://example.com/image.jpg){class="" height="100" width=""}'), '<p><img src="https://example.com/image.jpg" alt="" class="" height="100" width=""></p>\n');
+      });
 
-    it(replaceDelimiters('should add nested css-modules {..c1.c2} -> css-module="c1.c2"', options), () => {
-      src = 'some text {..c1.c2}';
-      expected = '<p css-module="c1.c2">some text</p>\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), expected);
+      it(replaceDelimiters('should not apply inside `code{.red}`', options), () => {
+        assert.equal(render('paragraph `code{.red}`'), replaceDelimiters('<p>paragraph <code>code{.red}</code></p>\n', options));
+      });
+
+      it(replaceDelimiters('should not apply inside item lists with trailing non-text, eg *{.red}*', options), () => {
+        assert.equal(render('- item with trailing *{.red}*'), replaceDelimiters('<ul>\n<li>item with trailing <em>{.red}</em></li>\n</ul>\n', options));
+      });
+
+      it(replaceDelimiters('should do nothing with empty classname {.} or id {#}', options), () => {
+        assert.equal(render('**text**{.}'), replaceDelimiters('<p><strong>text</strong>{.}</p>\n', options));
+        assert.equal(render('**text**{#}'), replaceDelimiters('<p><strong>text</strong>{#}</p>\n', options));
+      });
+
+      it(replaceDelimiters('should not crash on {#ids} in front of list items', options), () => {
+        assert.equal(render('- {#ids} [link](./link)'), replaceDelimiters('<ul>\n<li>{#ids} <a href="./link">link</a></li>\n</ul>\n', options));
+      });
+
+      it('should not throw when using renderInline', () => {
+        md = Md().use(attrs);
+        assert.equal(md.renderInline('Some **text**{.text-danger}'), 'Some <strong class="text-danger">text</strong>');
+      });
     });
 
     it(replaceDelimiters('should support empty inline tokens', options), () => {
-      src = ' 1 | 2 \n --|-- \n a | ';
-      md.render(replaceDelimiters(src, options));  // should not crash / throw error
-    });
-
-    it(replaceDelimiters('should add classes to inline elements', options), () => {
-      src = 'paragraph **bold**{.red} asdf';
-      expected = '<p>paragraph <strong class="red">bold</strong> asdf</p>\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), expected);
-    });
-
-    it(replaceDelimiters('should not add classes to inline elements with too many {{}}', options), () => {
-      src = 'paragraph **bold**{{.red}} asdf';
-      expected = '<p>paragraph <strong>bold</strong>{{.red}} asdf</p>\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), replaceDelimiters(expected, options));
-    });
-
-    it(replaceDelimiters('should only remove last {}', options), () => {
-      src = '{{.red}';
-      expected = replaceDelimiters('<p class="red">{</p>\n', options);
-      assert.equal(md.render(replaceDelimiters(src, options)), expected);
-    });
-
-    it(replaceDelimiters('should add classes for list items', options), () => {
-      src = '- item 1{.red}\n- item 2';
-      expected = '<ul>\n';
-      expected += '<li class="red">item 1</li>\n';
-      expected += '<li>item 2</li>\n';
-      expected += '</ul>\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), expected);
-    });
-
-    it(replaceDelimiters('should add classes in nested lists', options), () => {
-      src =  '- item 1{.a}\n';
-      src += '  - nested item {.b}\n';
-      src += '  {.c}\n';
-      src += '    1. nested nested item {.d}\n';
-      src += '    {.e}\n';
-      // Adding class to top ul not supported
-      //    src += '{.f}';
-      //    expected = '<ul class="f">\n';
-      expected = '<ul>\n';
-      expected += '<li class="a">item 1\n';
-      expected += '<ul class="c">\n';
-      expected += '<li class="b">nested item\n';
-      expected += '<ol class="e">\n';
-      expected += '<li class="d">nested nested item</li>\n';
-      expected += '</ol>\n';
-      expected += '</li>\n';
-      expected += '</ul>\n';
-      expected += '</li>\n';
-      expected += '</ul>\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), expected);
-    });
-
-    it(replaceDelimiters('should work with nested inline elements', options), () => {
-      src = '- **bold *italics*{.blue}**{.green}';
-      expected = '<ul>\n';
-      expected += '<li><strong class="green">bold <em class="blue">italics</em></strong></li>\n';
-      expected += '</ul>\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), expected);
-    });
-
-    it(replaceDelimiters('should add class to inline code block', options), () => {
-      src = 'bla `click()`{.c}';
-      expected = '<p>bla <code class="c">click()</code></p>\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), expected);
-    });
-
-    it(replaceDelimiters('should not trim unrelated white space', options), () => {
-      src = '- **bold** text {.red}';
-      expected = '<ul>\n';
-      expected += '<li class="red"><strong>bold</strong> text</li>\n';
-      expected += '</ul>\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), expected);
-    });
-
-    it(replaceDelimiters('should not create empty attributes', options), () => {
-      src = 'text { .red }';
-      expected = '<p class="red">text</p>\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), expected);
-    });
-
-    it(replaceDelimiters('should add attributes to ul when below last bullet point', options), () => {
-      src = '- item1\n- item2\n{.red}';
-      expected = '<ul class="red">\n<li>item1</li>\n<li>item2</li>\n</ul>\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), expected);
-    });
-
-    it(replaceDelimiters('should add classes for both last list item and ul', options), () => {
-      src = '- item{.red}\n{.blue}';
-      expected = '<ul class="blue">\n';
-      expected += '<li class="red">item</li>\n';
-      expected += '</ul>\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), expected);
-    });
-
-    it(replaceDelimiters('should add class ul after a "softbreak"', options), () => {
-      src = '- item\n{.blue}';
-      expected = '<ul class="blue">\n';
-      expected += '<li>item</li>\n';
-      expected += '</ul>\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), expected);
-    });
-
-    it(replaceDelimiters('should ignore non-text "attr-like" text after a "softbreak"', options), () => {
-      src = '- item\n*{.blue}*';
-      expected = '<ul>\n';
-      expected += '<li>item\n<em>{.blue}</em></li>\n';
-      expected += '</ul>\n';
-      assert.equal(md.render(src), expected);
-    });
-
-    it(replaceDelimiters('should work with ordered lists', options), () => {
-      src = '1. item\n{.blue}';
-      expected = '<ol class="blue">\n';
-      expected += '<li>item</li>\n';
-      expected += '</ol>\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), expected);
-    });
-
-    it(replaceDelimiters('should work with typography enabled', options), () => {
-      src = 'text {key="val with spaces"}';
-      expected = '<p key="val with spaces">text</p>\n';
-      const res = md.set({ typographer: true }).render(replaceDelimiters(src, options));
-      assert.equal(res, expected);
-    });
-
-    it(replaceDelimiters('should support code blocks', options), () => {
-      src = '```{.c a=1 #ii}\nfor i in range(10):\n```';
-      expected = '<pre class="c" a="1" id="ii"><code>for i in range(10):\n</code></pre>\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), expected);
-    });
-
-    it(replaceDelimiters('should support code blocks with language defined', options), () => {
-      src = '```python {.c a=1 #ii}\nfor i in range(10):\n```';
-      expected = '<pre class="c" a="1" id="ii"><code class="language-python">for i in range(10):\n</code></pre>\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), expected);
-    });
-
-    it(replaceDelimiters('should support blockquotes', options), () => {
-      src = '> quote\n{.c}';
-      expected = '<blockquote class="c">\n<p>quote</p>\n</blockquote>\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), expected);
-    });
-
-    it(replaceDelimiters('should support tables', options), () => {
-      src = '| h1 | h2 |\n';
-      src += '| -- | -- |\n';
-      src += '| c1 | c1 |\n';
-      src += '\n';
-      src += '{.c}';
-      expected = '<table class="c">\n';
-      expected += '<thead>\n';
-      expected += '<tr>\n';
-      expected += '<th>h1</th>\n';
-      expected += '<th>h2</th>\n';
-      expected += '</tr>\n';
-      expected += '</thead>\n';
-      expected += '<tbody>\n';
-      expected += '<tr>\n';
-      expected += '<td>c1</td>\n';
-      expected += '<td>c1</td>\n';
-      expected += '</tr>\n';
-      expected += '</tbody>\n';
-      expected += '</table>\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), expected);
-    });
-
-    it(replaceDelimiters('should apply attributes to the last column of tables', options), () => {
-      src = '| title | title {.title-primar} |\n';
-      src += '| :---: | :---: |\n';
-      src += '| text | text {.text-primar} |\n';
-      src += '| text {.text-primary} | text |\n';
-      src += '\n';
-      src += '{.c}';
-      expected = '<table class="c">\n';
-      expected += '<thead>\n';
-      expected += '<tr>\n';
-      expected += '<th style="text-align:center">title</th>\n';
-      expected += '<th style="text-align:center" class="title-primar">title</th>\n';
-      expected += '</tr>\n';
-      expected += '</thead>\n';
-      expected += '<tbody>\n';
-      expected += '<tr>\n';
-      expected += '<td style="text-align:center">text</td>\n';
-      expected += '<td style="text-align:center" class="text-primar">text</td>\n';
-      expected += '</tr>\n';
-      expected += '<tr>\n';
-      expected += '<td style="text-align:center" class="text-primary">text</td>\n';
-      expected += '<td style="text-align:center">text</td>\n';
-      expected += '</tr>\n';
-      expected += '</tbody>\n';
-      expected += '</table>\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), expected);
-    });
-
-    it(replaceDelimiters('should caculate table\'s colspan and/or rowspan', options), () => {
-      src = '| A | B | C | D |\n';
-      src += '| -- | -- | -- | -- |\n';
-      src += '| 1 | 11 | 111 | 1111 {rowspan=3} |\n';
-      src += '| 2 {colspan=2 rowspan=2} | 22 | 222 | 2222 |\n';
-      src += '| 3 | 33 | 333 | 3333 |\n';
-      src += '\n';
-      src += '{border=1}\n';
-      src += '| A |\n';
-      src += '| -- |\n';
-      src += '| 1 {colspan=3}|\n';
-      src += '| 2 |\n';
-      src += '| 3 |\n';
-      src += '\n';
-      src += '{border=2}\n';
-      src += '| A | B | C |\n';
-      src += '| -- | -- | -- |\n';
-      src += '| 1 {rowspan=2}| 11 | 111 |\n';
-      src += '| 2 {rowspan=2}| 22 | 222 |\n';
-      src += '| 3 | 33 | 333 |\n';
-      src += '\n';
-      src += '{border=3}\n';
-      src += '| A | B | C | D |\n';
-      src += '| -- | -- | -- | -- |\n';
-      src += '| 1 {colspan=2}| 11 {colspan=3} | 111| 1111 |\n';
-      src += '| 2 {rowspan=2} | 22 {colspan=2} | 222 | 2222 |\n';
-      src += '| 3 | 33 {colspan=4} | 333 | 3333 |\n';
-      src += '\n';
-      src += '{border=4}';
-      expected = '<table border="1">\n';
-      expected += '<thead>\n';
-      expected += '<tr>\n';
-      expected += '<th>A</th>\n';
-      expected += '<th>B</th>\n';
-      expected += '<th>C</th>\n';
-      expected += '<th>D</th>\n';
-      expected += '</tr>\n';
-      expected += '</thead>\n';
-      expected += '<tbody>\n';
-      expected += '<tr>\n';
-      expected += '<td>1</td>\n';
-      expected += '<td>11</td>\n';
-      expected += '<td>111</td>\n';
-      expected += '<td rowspan="3">1111</td>\n';
-      expected += '</tr>\n';
-      expected += '<tr>\n';
-      expected += '<td colspan="2" rowspan="2">2</td>\n';
-      expected += '<td>22</td>\n';
-      expected += '</tr>\n';
-      expected += '<tr>\n';
-      expected += '<td>3</td>\n';
-      expected += '</tr>\n';
-      expected += '</tbody>\n';
-      expected += '</table>\n';
-      expected += '<table border="2">\n';
-      expected += '<thead>\n';
-      expected += '<tr>\n';
-      expected += '<th>A</th>\n';
-      expected += '</tr>\n';
-      expected += '</thead>\n';
-      expected += '<tbody>\n';
-      expected += '<tr>\n';
-      expected += '<td colspan="3">1</td>\n';
-      expected += '</tr>\n';
-      expected += '<tr>\n';
-      expected += '<td>2</td>\n';
-      expected += '</tr>\n';
-      expected += '<tr>\n';
-      expected += '<td>3</td>\n';
-      expected += '</tr>\n';
-      expected += '</tbody>\n';
-      expected += '</table>\n';
-      expected += '<table border="3">\n';
-      expected += '<thead>\n';
-      expected += '<tr>\n';
-      expected += '<th>A</th>\n';
-      expected += '<th>B</th>\n';
-      expected += '<th>C</th>\n';
-      expected += '</tr>\n';
-      expected += '</thead>\n';
-      expected += '<tbody>\n';
-      expected += '<tr>\n';
-      expected += '<td rowspan="2">1</td>\n';
-      expected += '<td>11</td>\n';
-      expected += '<td>111</td>\n';
-      expected += '</tr>\n';
-      expected += '<tr>\n';
-      expected += '<td rowspan="2">2</td>\n';
-      expected += '<td>22</td>\n';
-      expected += '</tr>\n';
-      expected += '<tr>\n';
-      expected += '<td>3</td>\n';
-      expected += '<td>33</td>\n';
-      expected += '</tr>\n';
-      expected += '</tbody>\n';
-      expected += '</table>\n';
-      expected += '<table border="4">\n';
-      expected += '<thead>\n';
-      expected += '<tr>\n';
-      expected += '<th>A</th>\n';
-      expected += '<th>B</th>\n';
-      expected += '<th>C</th>\n';
-      expected += '<th>D</th>\n';
-      expected += '</tr>\n';
-      expected += '</thead>\n';
-      expected += '<tbody>\n';
-      expected += '<tr>\n';
-      expected += '<td colspan="2">1</td>\n';
-      expected += '<td colspan="3">11</td>\n';
-      expected += '</tr>\n';
-      expected += '<tr>\n';
-      expected += '<td rowspan="2">2</td>\n';
-      expected += '<td colspan="2">22</td>\n';
-      expected += '<td>222</td>\n';
-      expected += '</tr>\n';
-      expected += '<tr>\n';
-      expected += '<td>3</td>\n';
-      expected += '<td colspan="2">33</td>\n';
-      expected += '</tr>\n';
-      expected += '</tbody>\n';
-      expected += '</table>\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), expected);
-    });
-
-    it(replaceDelimiters('should support nested lists', options), () => {
-      src =  '- item\n';
-      src += '  - nested\n';
-      src += '  {.red}\n';
-      src += '\n';
-      src += '{.blue}\n';
-      expected = '<ul class="blue">\n';
-      expected += '<li>item\n';
-      expected += '<ul class="red">\n';
-      expected += '<li>nested</li>\n';
-      expected += '</ul>\n';
-      expected += '</li>\n';
-      expected += '</ul>\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), expected);
-    });
-
-    it(replaceDelimiters('should support images', options), () => {
-      src =  '![alt](img.png){.a}';
-      expected = '<p><img src="img.png" alt="alt" class="a"></p>\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), expected);
-    });
-
-    it(replaceDelimiters('should work with plugin implicit-figures', options), () => {
-      md = md.use(implicitFigures);
-      src =  '![alt](img.png){.a}';
-      expected = '<figure><img src="img.png" alt="alt" class="a"></figure>\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), expected);
+      md.render(replaceDelimiters(' 1 | 2 \n --|-- \n a | ', options));  // should not crash / throw error
     });
 
     it(replaceDelimiters('should work with plugin katex', options), () => {
@@ -619,139 +404,6 @@ function describeTestsWithOptions(options, postText) {
       const mdWithOnlyKatex = Md().use(katex);
       src = '$\\sqrt{a}$';
       assert.equal(md.render(src), mdWithOnlyKatex.render(src));
-    });
-
-    it(replaceDelimiters('should work with plugin markdown-it-container', options), () => {
-      md = md.use(container, 'column');
-      src = ':::column {.column-container}\n\ncolumn test1 {.column-1}\n\n:::\n';
-      expected = '<div class="column-container column">\n<p class="column-1">column test1</p>\n</div>\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), replaceDelimiters(expected, options));
-    });
-
-    it(replaceDelimiters('should not apply inside `code{.red}`', options), () => {
-      src =  'paragraph `code{.red}`';
-      expected = '<p>paragraph <code>code{.red}</code></p>\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), replaceDelimiters(expected, options));
-    });
-
-    it(replaceDelimiters('should not apply inside item lists with trailing `code{.red}`', options), () => {
-      src = '- item with trailing `code = {.red}`';
-      expected = '<ul>\n<li>item with trailing <code>code = {.red}</code></li>\n</ul>\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), replaceDelimiters(expected, options));
-    });
-
-    it(replaceDelimiters('should not apply inside item lists with trailing non-text, eg *{.red}*', options), () => {
-      src = '- item with trailing *{.red}*';
-      expected = '<ul>\n<li>item with trailing <em>{.red}</em></li>\n</ul>\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), replaceDelimiters(expected, options));
-    });
-
-    it(replaceDelimiters('should work with multiple inline code blocks in same paragraph', options), () => {
-      src = 'bla `click()`{.c} blah `release()`{.cpp}';
-      expected = '<p>bla <code class="c">click()</code> blah <code class="cpp">release()</code></p>\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), expected);
-    });
-
-    it(replaceDelimiters('should support {} curlies with length == 3', options), () => {
-      src = 'text {1}';
-      expected = '<p 1="">text</p>\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), expected);
-    });
-
-    it(replaceDelimiters('should do nothing with empty classname {.}', options), () => {
-      src = 'text {.}';
-      expected = '<p>text {.}</p>\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), replaceDelimiters(expected, options));
-    });
-
-    it(replaceDelimiters('should do nothing with empty id {#}', options), () => {
-      src = 'text {#}';
-      expected = '<p>text {#}</p>\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), replaceDelimiters(expected, options));
-    });
-
-    it(replaceDelimiters('should support horizontal rules ---{#id}', options), () => {
-      src = '---{#id}';
-      expected = '<hr id="id">\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), expected);
-    });
-
-    it('should restrict attributes by allowedAttributes (string)', () => {
-      md = Md().use(attrs, Object.assign({ allowedAttributes: ['id', 'class'] }, options));
-      src = 'text {.someclass #someid attr=notAllowed}';
-      expected = '<p class="someclass" id="someid">text</p>\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), expected);
-    });
-
-    it('should restrict attributes by allowedAttributes (regex)', () => {
-      md = Md().use(attrs, Object.assign({ allowedAttributes: [/^(class|attr)$/] }, options));
-      src = 'text {.someclass #someid attr=allowed}';
-      expected = '<p class="someclass" attr="allowed">text</p>\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), expected);
-    });
-
-    it('should support multiple classes for <hr>', () => {
-      src = '--- {.a .b}';
-      expected = '<hr class="a b">\n';
-      assert.equal(md.render(replaceDelimiters(src, options)), expected);
-    });
-
-    it(replaceDelimiters('should not crash on {#ids} in front of list items', options), () => {
-      src = '- {#ids} [link](./link)';
-      expected = replaceDelimiters('<ul>\n<li>{#ids} <a href="./link">link</a></li>\n</ul>\n', options);
-      assert.equal(md.render(replaceDelimiters(src, options)), expected);
-    });
-
-    it(replaceDelimiters('should support empty quoted attrs', options), () => {
-      src = '![](https://example.com/image.jpg){class="" height="100" width=""}';
-      expected = replaceDelimiters('<p><img src="https://example.com/image.jpg" alt="" class="" height="100" width=""></p>\n', options);
-      assert.equal(md.render(replaceDelimiters(src, options)), expected);
-    });
-
-    it(replaceDelimiters('should work with heading anchor navigation plugins that add tokens before curly_attributes', options), () => {
-      // Simulate a navigation/heading-anchor plugin that registers its core rule
-      // using md.core.ruler.before('linkify', ...) – i.e. BEFORE curly_attributes –
-      // and appends link tokens after the heading text.  The attrs plugin must still
-      // be able to find and process the {#id} even though it is no longer the last
-      // child of the inline token.
-      function headingAnchorPlugin(mdInstance) {
-        mdInstance.core.ruler.before('linkify', 'heading_anchor_test', function(state) {
-          const Token = state.Token;
-          state.tokens.forEach((t, idx) => {
-            if (t.type !== 'heading_open') { return; }
-            const inlineToken = state.tokens[idx + 1];
-            const space = new Token('text', '', 0);
-            space.content = ' ';
-            const aOpen = new Token('link_open', 'a', 1);
-            aOpen.attrs = [['href', '#']];
-            const anchorSymbol = new Token('html_inline', '', 0);
-            anchorSymbol.content = '#';
-            const aClose = new Token('link_close', 'a', -1);
-            inlineToken.children.push(space, aOpen, anchorSymbol, aClose);
-          });
-        });
-      }
-
-      // headingAnchorPlugin is loaded FIRST, so its core rule runs before
-      // curly_attributes (which is registered by md.use(attrs) below).
-      const mdNav = Md();
-      headingAnchorPlugin(mdNav);
-      mdNav.use(attrs, options);
-
-      src = replaceDelimiters('## H2 heading {#my-id}', options);
-      expected = '<h2 id="my-id">H2 heading <a href="#">#</a></h2>\n';
-      assert.equal(mdNav.render(src), expected);
-    });
-
-
-    it('should not throw when using renderInline with a trailing {.class} (end of block pattern)', () => {
-      // renderInline() produces a token stream containing only the bare `inline` token,
-      // with no surrounding block tokens (no paragraph_open/paragraph_close). The
-      // 'end of block' pattern's transform walks past the end of that array looking
-      // for a block token to attach the attrs to, and crashes.
-      md = Md().use(attrs);
-      src = 'Some text{.text-danger}';
-      assert.doesNotThrow(() => { md.renderInline(src); });
     });
   });
 }

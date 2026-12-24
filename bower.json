@@ -1,9 +1,10 @@
 {
-  "name": "markdown-it-attrs",
-  "description": "Add classes, identifiers and attributes to your markdown with {} curly brackets, similar to pandoc's header attributes",
+  "name": "markdown-it-attrs-myst",
+  "description": "Add classes, identifiers and attributes to your markdown with {} curly brackets, as in MyST: on the line before a block, or after an inline element",
   "main": "markdown-it-attrs.browser.js",
   "authors": [
-    "Arve Seljebu"
+    "Arve Seljebu",
+    "Antmicro"
   ],
   "license": "MIT",
   "keywords": [

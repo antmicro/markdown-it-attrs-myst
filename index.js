@@ -2,6 +2,7 @@
 
 const createMarkdownIt = require('markdown-it');
 const patternsConfig = require('./patterns.js');
+const utils = require('./utils.js');
 
 /**
  * @typedef {import('markdown-it')} MarkdownIt
@@ -111,6 +112,42 @@ module.exports = function attributes(md, options_) {
   }
 
   md.core.ruler.before('linkify', 'curly_attributes', curlyAttrs);
+
+  // Block attributes, as in MyST: a line of only `{...}` gives its attributes to the block below it.
+  // Like mdit-py-plugins' attrs_block, it can't interrupt a paragraph, and stacked lines add up.
+  // One group of `#id`, `.class` and `key=value` (no bare keys, as in MyST), alone on its line
+  const left = utils.escapeRegExp(options.leftDelimiter);
+  const right = utils.escapeRegExp(options.rightDelimiter);
+  const name = `(?:(?!${right})\\S)+`;
+  const value = `(?:"(?:[^"\\\\]|\\\\.)*"|(?:(?!${right})[^\\s"])+)`;
+  const attrsLine = new RegExp(`^${left}\\s*(?:(?:[.#]${name}|[\\w:-]+=${value})\\s*)+${right}$`);
+  md.block.ruler.before('fence', 'attrs_block', (state, startLine, endLine, silent) => {
+    // Indented by 4 or more, it's a code block
+    if (state.sCount[startLine] - state.blkIndent >= 4) { return false; }
+    const line = state.src.slice(state.bMarks[startLine] + state.tShift[startLine], state.eMarks[startLine]).trimEnd();
+    if (!attrsLine.test(line)) { return false; }
+    if (silent) { return true; }
+    const token = state.push('attrs_block', '', 0);
+    token.meta = utils.getAttrs(line, 0, options);
+    token.map = [startLine, startLine + 1];
+    state.line = startLine + 1;
+    return true;
+  });
+  md.core.ruler.after('block', 'attrs_block', (state) => {
+    let stacked = [];
+    state.tokens = state.tokens.filter(token => {
+      if (token.type === 'attrs_block') {
+        stacked.push(token);
+        return false;
+      }
+      // Attributes before a closing token, e.g. at the end of a list item, have no block to go to
+      if (token.nesting !== -1) {
+        stacked.forEach(attrsToken => utils.addAttrs(attrsToken.meta, token));
+      }
+      stacked = [];
+      return true;
+    });
+  });
 
   // Install a fence renderer to place attrs on <pre> instead of <code>.
   // Do this only when enabled and no custom fence renderer is already present.

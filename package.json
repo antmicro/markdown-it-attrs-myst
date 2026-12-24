@@ -1,13 +1,13 @@
 {
-  "name": "markdown-it-attrs",
-  "version": "5.0.1",
-  "description": "Add classes, identifiers and attributes to your markdown with {} curly brackets, similar to pandoc's header attributes",
+  "name": "markdown-it-attrs-myst",
+  "version": "0.1.0",
+  "description": "Add classes, identifiers and attributes to your markdown with {} curly brackets, as in MyST: on the line before a block, or after an inline element",
   "main": "index.js",
   "types": "index.d.ts",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/arve0/markdown-it-attrs.git"
+    "url": "git+https://github.com/antmicro/markdown-it-attrs-myst.git"
   },
   "author": {
     "name": "Arve Seljebu",
@@ -18,7 +18,7 @@
     "node": ">=6"
   },
   "scripts": {
-    "browser": "browserify index.js -t [ babelify --presets [ @babel/preset-env ] ] --standalone markdown-it-attrs -o markdown-it-attrs.browser.js",
+    "browser": "browserify index.js -t [ babelify --presets [ @babel/preset-env ] ] --standalone markdown-it-attrs-myst -o markdown-it-attrs.browser.js",
     "coverage": "nyc report --reporter=text-lcov | coveralls",
     "lint": "eslint .",
     "preversion": "mocha && npm run browser && git add markdown-it-attrs.browser.js",
@@ -26,7 +26,7 @@
     "test": "npm run lint && npm run typecheck && nyc mocha",
     "typecheck": "tsc --project tsconfig.json"
   },
-  "homepage": "https://github.com/arve0/markdown-it-attrs",
+  "homepage": "https://github.com/antmicro/markdown-it-attrs-myst",
   "keywords": [
     "commonmark",
     "markdown",
@@ -38,7 +38,8 @@
     "identifiers",
     "curly brackets",
     "pandoc",
-    "header_attributes"
+    "header_attributes",
+    "myst"
   ],
   "devDependencies": {
     "@babel/core": "^7.20.5",
@@ -61,5 +62,11 @@
   "peerDependencies": {
     "markdown-it": ">= 9.0.0"
   },
-  "tonicExampleFilename": "demo.js"
+  "tonicExampleFilename": "demo.js",
+  "contributors": [
+    {
+      "name": "Antmicro",
+      "url": "https://antmicro.com"
+    }
+  ]
 }
