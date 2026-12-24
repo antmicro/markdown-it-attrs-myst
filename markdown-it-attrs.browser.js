@@ -123,12 +123,7 @@ module.exports = function attributes(md, options_) {
 
   // Block attributes, as in MyST: a line of only `{...}` gives its attributes to the block below it.
   // Like mdit-py-plugins' attrs_block, it can't interrupt a paragraph, and stacked lines add up.
-  // One group of `#id`, `.class` and `key=value` (no bare keys, as in MyST), alone on its line
-  var left = utils.escapeRegExp(options.leftDelimiter);
-  var right = utils.escapeRegExp(options.rightDelimiter);
-  var name = "(?:(?!".concat(right, ")\\S)+");
-  var value = "(?:\"(?:[^\"\\\\]|\\\\.)*\"|(?:(?!".concat(right, ")[^\\s\"])+)");
-  var attrsLine = new RegExp("^".concat(left, "\\s*(?:(?:[.#]").concat(name, "|[\\w:-]+=").concat(value, ")\\s*)+").concat(right, "$"));
+  var attrsLine = new RegExp("^".concat(utils.attrsGroup(options), "$"));
   md.block.ruler.before('fence', 'attrs_block', function (state, startLine, endLine, silent) {
     // Indented by 4 or more, it's a code block
     if (state.sCount[startLine] - state.blkIndent >= 4) {
@@ -7087,6 +7082,7 @@ var utils = require('./utils.js');
  * @returns {import('.').CurlyAttrsPattern[]}
  */
 module.exports = function (options) {
+  var startsWithAttrs = new RegExp('^' + utils.attrsGroup(options));
   return [{
     /**
      * bla `click()`{.c} ![](img.png){.d}
@@ -7106,22 +7102,22 @@ module.exports = function (options) {
       }, {
         shift: 0,
         type: 'text',
-        content: utils.hasDelimiters('start', options)
+        content: function content(str) {
+          return startsWithAttrs.test(str);
+        }
       }]
     }],
     /**
-     * @param {!number} j
-     */
+    * @param {!number} j
+    */
     transform: function transform(tokens, i, j) {
       var token = tokens[i].children[j];
-      var endChar = token.content.indexOf(options.rightDelimiter);
-      var attrToken = tokens[i].children[j - 1];
-      var attrs = utils.getAttrs(token.content, 0, options);
-      utils.addAttrs(attrs, attrToken);
-      if (token.content.length === endChar + options.rightDelimiter.length) {
+      var group = token.content.match(startsWithAttrs)[0];
+      utils.addAttrs(utils.getAttrs(group, 0, options), tokens[i].children[j - 1]);
+      if (group.length === token.content.length) {
         tokens[i].children.splice(j, 1);
       } else {
-        token.content = token.content.slice(endChar + options.rightDelimiter.length);
+        token.content = token.content.slice(group.length);
       }
     }
   }, {
@@ -7138,19 +7134,20 @@ module.exports = function (options) {
       }, {
         shift: 0,
         type: 'text',
-        content: utils.hasDelimiters('start', options)
+        content: function content(str) {
+          return startsWithAttrs.test(str);
+        }
       }]
     }],
     /**
-     * @param {!number} j
-     */
+    * @param {!number} j
+    */
     transform: function transform(tokens, i, j) {
       var token = tokens[i].children[j];
-      var content = token.content;
-      var attrs = utils.getAttrs(content, 0, options);
+      var group = token.content.match(startsWithAttrs)[0];
       var openingToken = utils.getMatchingOpeningToken(tokens[i].children, j - 1);
-      utils.addAttrs(attrs, openingToken);
-      token.content = content.slice(content.indexOf(options.rightDelimiter) + options.rightDelimiter.length);
+      utils.addAttrs(utils.getAttrs(group, 0, options), openingToken);
+      token.content = token.content.slice(group.length);
     }
   }];
 };
@@ -7289,6 +7286,22 @@ exports.getAttrs = function (str, start, options) {
     });
   }
   return attrs;
+};
+
+/**
+ * One group of attributes as MyST reads them (tokenizeInlineAttributes in markdown-it-myst):
+ * `.class` and `#id` of letters, digits, `_` and `-`, the id not starting with a digit,
+ * and `key=value` or `key="quoted value"`, separated by spaces. No bare keys, like `{name}`,
+ * which MyST reads as the name of a role or directive.
+ * @param {Options} options
+ * @returns {string} source of a RegExp
+ */
+exports.attrsGroup = function (options) {
+  var left = escapeRegExp(options.leftDelimiter);
+  var right = escapeRegExp(options.rightDelimiter);
+  var value = "(?:\"(?:[^\"\\\\]|\\\\.)*\"|(?:(?!".concat(right, ")[^\\s\"'])+)");
+  var attr = "(?:\\.[\\w-]+|#(?![0-9])[\\w-]+|[\\w-]+=".concat(value, ")");
+  return "".concat(left, "\\s*").concat(attr, "(?:\\s+").concat(attr, ")*\\s*").concat(right);
 };
 
 /**

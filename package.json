@@ -1,6 +1,6 @@
 {
   "name": "markdown-it-attrs-myst",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Add classes, identifiers and attributes to your markdown with {} curly brackets, as in MyST: on the line before a block, or after an inline element",
   "main": "index.js",
   "types": "index.d.ts",

@@ -137,6 +137,22 @@ exports.getAttrs = function (str, start, options) {
 };
 
 /**
+ * One group of attributes as MyST reads them (tokenizeInlineAttributes in markdown-it-myst):
+ * `.class` and `#id` of letters, digits, `_` and `-`, the id not starting with a digit,
+ * and `key=value` or `key="quoted value"`, separated by spaces. No bare keys, like `{name}`,
+ * which MyST reads as the name of a role or directive.
+ * @param {Options} options
+ * @returns {string} source of a RegExp
+ */
+exports.attrsGroup = function (options) {
+  const left = escapeRegExp(options.leftDelimiter);
+  const right = escapeRegExp(options.rightDelimiter);
+  const value = `(?:"(?:[^"\\\\]|\\\\.)*"|(?:(?!${right})[^\\s"'])+)`;
+  const attr = `(?:\\.[\\w-]+|#(?![0-9])[\\w-]+|[\\w-]+=${value})`;
+  return `${left}\\s*${attr}(?:\\s+${attr})*\\s*${right}`;
+};
+
+/**
  * add attributes from [['key', 'val']] list
  * @param {AttributePair[]} attrs: [['key', 'val']]
  * @param {Token} token: which token to add attributes

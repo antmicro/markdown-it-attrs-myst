@@ -38,12 +38,14 @@ See [jupyter-book/mystmd#2934](https://github.com/jupyter-book/mystmd/issues/293
 
 ## Differences from markdown-it-attrs
 
-- Block attributes go on the line before the block, alone on it, as one group of `#id`, `.class` and `key=value` (not bare keys, like `{name}`).
+- Block attributes go on the line before the block, alone on it.
   Like in MyST, they can't interrupt a paragraph, and stacked lines add up.
 - Attributes at the end of a block are text: `# header {.style-me}` keeps its `{.style-me}`.
   So are the forms that came with them: on the last line of a list, after a horizontal rule, in table cells (with `colspan` and `rowspan`),
   and in the info string of a fenced code block, which MyST uses for directives (```` ```{note} ````).
 - Attributes directly after an inline element work as in markdown-it-attrs.
+- The attributes themselves are read as MyST reads them, in [inline options of roles and directives](https://mystmd.org/guide/inline-options) (`` {name .class}`content` ``),
+  so there are no CSS modules (`..foo`), dots in classes (`.a.b`), or bare keys (`{name}`), which MyST reads as the name of a role or directive.
 
 ## Syntax
 
@@ -79,19 +81,18 @@ Directly after an inline element, attributes go to that element:
 
 Spans of text, `[a span]{.red}`, work with the [markdown-it-bracketed-spans](https://github.com/mb21/markdown-it-bracketed-spans) plugin, loaded as well.
 
-Inside the brackets:
+Inside the brackets, separated by spaces:
 
-- `.foo` is a class, several of them are combined
-- `#foo` is the identifier
+- `.foo` is a class, of letters, digits, `_` and `-`; several of them are combined
+- `#foo` is the identifier, of the same characters, not starting with a digit
 - `key=value`, or `key="value with spaces"`, is any other attribute
-- `..foo` is a CSS module, put in a `css-module` attribute
 
 ## Install
 
-From GitHub, at a tag or a commit:
+From GitHub, at a tag or a commit (tags are `myst-v…`, since the plain `v…` ones are markdown-it-attrs' own):
 
 ```
-$ npm install --save github:antmicro/markdown-it-attrs-myst#v0.1.0
+$ npm install --save github:antmicro/markdown-it-attrs-myst#myst-v0.1.1
 ```
 
 ## Usage

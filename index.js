@@ -115,12 +115,7 @@ module.exports = function attributes(md, options_) {
 
   // Block attributes, as in MyST: a line of only `{...}` gives its attributes to the block below it.
   // Like mdit-py-plugins' attrs_block, it can't interrupt a paragraph, and stacked lines add up.
-  // One group of `#id`, `.class` and `key=value` (no bare keys, as in MyST), alone on its line
-  const left = utils.escapeRegExp(options.leftDelimiter);
-  const right = utils.escapeRegExp(options.rightDelimiter);
-  const name = `(?:(?!${right})\\S)+`;
-  const value = `(?:"(?:[^"\\\\]|\\\\.)*"|(?:(?!${right})[^\\s"])+)`;
-  const attrsLine = new RegExp(`^${left}\\s*(?:(?:[.#]${name}|[\\w:-]+=${value})\\s*)+${right}$`);
+  const attrsLine = new RegExp(`^${utils.attrsGroup(options)}$`);
   md.block.ruler.before('fence', 'attrs_block', (state, startLine, endLine, silent) => {
     // Indented by 4 or more, it's a code block
     if (state.sCount[startLine] - state.blkIndent >= 4) { return false; }

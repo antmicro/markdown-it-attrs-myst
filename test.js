@@ -209,16 +209,13 @@ function describeTestsWithOptions(options, postText) {
         assert.equal(render('{.green}\nsome text'), '<p class="green">some text</p>\n');
       });
 
-      it(replaceDelimiters('should add css-modules with {..css-module} double dot notation', options), () => {
-        assert.equal(render('{..green}\nsome text'), '<p css-module="green">some text</p>\n');
-      });
 
       it(replaceDelimiters('should add identifiers with {#id} hashtag notation', options), () => {
         assert.equal(render('{#section2}\nsome text'), '<p id="section2">some text</p>\n');
       });
 
-      it(replaceDelimiters('should support classes, css-modules, identifiers and attributes in same {}', options), () => {
-        assert.equal(render('{attr=lorem .class ..css-module #id}\nsome text'), '<p attr="lorem" class="class" css-module="css-module" id="id">some text</p>\n');
+      it(replaceDelimiters('should support classes, identifiers and attributes in same {}', options), () => {
+        assert.equal(render('{attr=lorem .class #id}\nsome text'), '<p attr="lorem" class="class" id="id">some text</p>\n');
       });
 
       it(replaceDelimiters('should support attributes inside " {attr="lorem ipsum"}', options), () => {
@@ -328,7 +325,8 @@ function describeTestsWithOptions(options, postText) {
       });
 
       it(replaceDelimiters('should only take one well-formed group alone on its line', options), () => {
-        for (const line of ['{{.red}}', '{.}', '{#}', '{name}', '{1}', '{.a} {.b}', '{.a} text']) {
+        // As MyST reads them: no css-modules, dots in classes, ids starting with a digit, colons in keys or missing spaces
+        for (const line of ['{{.red}}', '{.}', '{#}', '{name}', '{1}', '{.a} {.b}', '{.a} text', '{..mod}', '{.a.b}', '{#1x}', '{k:x=1}', '{.a#b}']) {
           assert.equal(render(line + '\ntext'), replaceDelimiters('<p>' + line + '\ntext</p>\n', options), line);
         }
       });
@@ -387,6 +385,16 @@ function describeTestsWithOptions(options, postText) {
 
       it(replaceDelimiters('should not crash on {#ids} in front of list items', options), () => {
         assert.equal(render('- {#ids} [link](./link)'), replaceDelimiters('<ul>\n<li>{#ids} <a href="./link">link</a></li>\n</ul>\n', options));
+      });
+
+      it(replaceDelimiters('should leave a role after an element alone, not taking bare keys', options), () => {
+        assert.equal(render('`x`{cite}`ref`'), replaceDelimiters('<p><code>x</code>{cite}<code>ref</code></p>\n', options));
+        assert.equal(render('**x**{name}'), replaceDelimiters('<p><strong>x</strong>{name}</p>\n', options));
+      });
+
+      it(replaceDelimiters('should end the attributes at their own closing delimiter, not one in quotes', options), () => {
+        assert.equal(render('**x**{k="a}b"} rest'), replaceDelimiters('<p><strong k="a}b">x</strong> rest</p>\n', options));
+        assert.equal(render('![](a.png){k="a}b"} rest'), replaceDelimiters('<p><img src="a.png" alt="" k="a}b"> rest</p>\n', options));
       });
 
       it('should not throw when using renderInline', () => {
